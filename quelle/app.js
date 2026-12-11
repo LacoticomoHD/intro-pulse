@@ -1337,15 +1337,29 @@ ${al.utils.sheet_to_csv(r.Sheets[t])}`,
   }
 
   // ---- Trichter: vom Adressbestand zum Termin ---------------------------------
-  // Adressbestand und angegangene Adressen kommen später aus Zoho CRM; bis dahin
-  // bleiben die beiden Stufen leer. Calls: Aircall, sonst CRM-Zeilen.
+  // Adressbestand und angegangene Adressen: Stand aus Zoho (PULSE_ZOHO_STAND), sonst leer.
+  // Calls: Aircall, sonst CRM-Zeilen.
+  // Stand aus Zoho CRM (Deals je Projekt). Adressbestand = Deals im Projekt,
+  // angegangen = Firmen mit mindestens einem Kontakt-Ereignis (Akquise_Ereignisse).
+  // Wird von Hand aus Zoho nachgezogen; die Seite selbst hat keinen Zoho-Zugriff.
+  const PULSE_ZOHO_STAND = [
+    { match: /viergrad|4grad|vier grad/, bestand: 263, angegangen: 167, stand: "11.12.2026" },
+    { match: /entegra/, bestand: 854, angegangen: 552, stand: "11.12.2026" },
+    { match: /your ?insider/, bestand: 192, angegangen: 104, stand: "11.12.2026" },
+    { match: /^intro( akquise| bc)?$/, bestand: 410, angegangen: 278, stand: "11.12.2026" },
+  ];
+  function pulseZohoStand(campaign) {
+    let c = String(campaign || "").toLowerCase();
+    return PULSE_ZOHO_STAND.find((z) => z.match.test(c)) || null;
+  }
   function pulseTrichterData(e) {
-    let a = pulseCurrentAircall(),
+    let z = pulseZohoStand(e.campaign),
+      a = pulseCurrentAircall(),
       calls = a && a.calls ? a.calls : e.effort ? e.effort.calls : e.totalActivities,
       dm = e.effort ? e.effort.dmCalls : null;
     return [
-      { key: "bestand", label: "Adressbestand", value: null, sub: "kommt mit der Zoho‑Anbindung" },
-      { key: "angegangen", label: "Angegangene Adressen", value: null, sub: "kommt mit der Zoho‑Anbindung" },
+      { key: "bestand", label: "Adressbestand", value: z ? z.bestand : null, sub: z ? `laut Zoho, Stand ${z.stand}` : "noch nicht aus Zoho übernommen" },
+      { key: "angegangen", label: "Angegangene Adressen", value: z ? z.angegangen : null, sub: z ? `mind. ein Kontaktversuch · Zoho, Stand ${z.stand}` : "noch nicht aus Zoho übernommen" },
       { key: "calls", label: "Calls", value: calls, sub: a && a.calls ? "laut Aircall" : "laut CRM" },
       { key: "dm", label: "Entscheidergespräche", value: dm, sub: "Entscheidergespräch: Ja" },
       { key: "termine", label: "Termine", value: e.wonCompanies, sub: "Ersttermine" },
@@ -1358,11 +1372,19 @@ ${al.utils.sheet_to_csv(r.Sheets[t])}`,
     st.forEach((x, i) => {
       if (i > 0) {
         let prev = st[i - 1],
-          conv = prev.value && x.value != null ? x.value / prev.value : null;
-        rows +=
-          conv != null
-            ? `<div class="tr-conv">↓ ${ct(conv)}${conv > 0 && conv < 1 ? ` · jede${x.key === "termine" ? "s" : "r"} ${Math.round(1 / conv)}. ${prev.label === "Calls" ? "Call" : prev.label === "Entscheidergespräche" ? "Entscheidergespräch" : ""}` : ""}</div>`
-            : '<div class="tr-conv">↓</div>';
+          conv = prev.value && x.value != null ? x.value / prev.value : null,
+          per = prev.key === "calls" ? "Call" : prev.key === "dm" ? "Entscheidergespräch" : "";
+        if (x.key === "calls" && prev.key === "angegangen") {
+          // Bestand/angegangen gelten für die ganze Kampagne, Calls nur für den Zeitraum der Datei
+          rows += '<div class="tr-conv">↓ ab hier: Zeitraum der geladenen Datei</div>';
+        } else if (x.key === "angegangen" && conv != null) {
+          rows += `<div class="tr-conv">↓ ${ct(conv)} des Bestands angegangen · ${pulseDe(prev.value - x.value)} noch offen</div>`;
+        } else {
+          rows +=
+            conv != null
+              ? `<div class="tr-conv">↓ ${ct(conv)}${conv > 0 && conv < 1 && per ? ` · jede${x.key === "termine" ? "s" : "r"} ${Math.round(1 / conv)}. ${per}` : ""}</div>`
+              : '<div class="tr-conv">↓</div>';
+        }
       }
       let empty = x.value == null;
       rows += `<div class="tr-step${empty ? " tr-empty" : ""}${x.key === "termine" ? " won" : ""}" style="--w:${widths[i]}%"><span class="tr-l">${x.label}<small>${x.sub}</small></span><span class="tr-v">${empty ? "—" : pulseDe(x.value)}</span></div>`;
