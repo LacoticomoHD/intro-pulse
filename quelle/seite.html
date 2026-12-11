@@ -376,9 +376,17 @@
           <label class="ki-field">
             <span class="ki-lab">Modell</span>
             <select id="ki-model" class="fsel">
-              <option value="claude-sonnet-5">Claude Sonnet 5 — ausgewogen (Standard)</option>
-              <option value="claude-haiku-4-5">Claude Haiku 4.5 — schnell &amp; günstig</option>
-              <option value="claude-opus-5">Claude Opus 5 — tiefste Analyse</option>
+              <optgroup label="Aktuell">
+              <option value="claude-sonnet-5-5" selected>Claude Sonnet 5.5 — ausgewogen (Standard)</option>
+              <option value="claude-haiku-5-5">Claude Haiku 5.5 — schnell &amp; sehr günstig</option>
+              <option value="claude-opus-5-5">Claude Opus 5.5 — tiefe Analyse</option>
+              <option value="claude-fable-5-2">Claude Fable 5.2 — stärkstes Modell (teuerste Option)</option>
+              </optgroup>
+              <optgroup label="Ältere Modelle">
+              <option value="claude-sonnet-5">Claude Sonnet 5</option>
+              <option value="claude-haiku-4-5">Claude Haiku 4.5</option>
+              <option value="claude-opus-5">Claude Opus 5</option>
+              </optgroup>
             </select>
           </label>
           <button id="ki-run" class="ki-btn">✨ Analyse starten</button>
